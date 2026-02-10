@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Barber</title>
+    <style>
+        body{font-family:sans-serif;background:#121212;color:#fff;text-align:center;padding:20px;margin:0}
+        h1{color:#f55036}
+        video{width:100%;max-width:350px;height:350px;background:#000;border-radius:15px;object-fit:cover;transform:scaleX(-1)}
+        .btn{background:#f55036;color:white;padding:15px;width:100%;max-width:350px;border:none;border-radius:10px;font-size:18px;margin-top:10px}
+        .btn:disabled{background:#444}
+        textarea{width:100%;max-width:350px;padding:10px;background:#222;color:white;border:1px solid #444;font-size:16px}
+        #results{text-align:right;background:#222;padding:15px;border-radius:10px;margin-top:20px;display:none}
+    </style>
+</head>
+<body>
+
+    <h1>מספרת AI 💈</h1>
+    <video id="video" autoplay playsinline muted></video>
+    <div id="gallery" style="display:flex;justify-content:center;gap:5px;margin:10px 0"></div>
+
+    <button class="btn" onclick="startCamera()" id="startBtn">📷 הפעל מצלמה</button>
+    <button class="btn" onclick="takePhoto()" id="snapBtn" disabled>צלם (0/3)</button>
+    <br><br>
+    <textarea id="notes" rows="2" placeholder="הערות (למשל: שיער דליל...)"></textarea>
+    <button class="btn" onclick="analyze()" id="analyzeBtn" disabled>⚡ נתח תספורת</button>
+    <div id="results"></div>
+
+<script>
+
+    // ======================================================
+    //     👇👇👇 כאן אתה מדביק את המפתח! 👇👇👇
+    // ======================================================
+    
+    const API_KEY = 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;
+
+    // ======================================================
+    //     👆👆👆 רק את השורה הזו משנים 👆👆👆
+    // ======================================================
+
+    const video = document.getElementById('video');
+    let photos = [];
+
+    async function startCamera() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+            video.srcObject = stream;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('snapBtn').disabled = false;
+        } catch (e) { alert("חובה לאשר מצלמה"); }
+    }
+
+    function takePhoto() {
+        if (photos.length >= 3) return;
+        const cvs = document.createElement('canvas');
+        cvs.width = video.videoWidth; cvs.height = video.videoHeight;
+        const ctx = cvs.getContext('2d');
+        ctx.translate(cvs.width, 0); ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0);
+        const data = cvs.toDataURL('image/jpeg', 0.7);
+        photos.push(data);
+        
+        const img = document.createElement('img'); img.src = data; img.style.width="60px"; img.style.borderRadius="5px";
+        document.getElementById('gallery').appendChild(img);
+        document.getElementById('snapBtn').innerText = `צלם (${photos.length}/3)`;
+
+        if (photos.length === 3) {
+            document.getElementById('snapBtn').disabled = true;
+            document.getElementById('analyzeBtn').disabled = false;
+        }
+    }
+
+    async function analyze() {
+        if (API_KEY.includes("שים_כאן")) { alert("לא שמת את המפתח בקוד!"); return; }
+        document.getElementById('analyzeBtn').innerText = "חושב...";
+        
+        const content = [{ type: "text", text: "Analyze hair. Output Hebrew only. 30 styles." }];
+        photos.forEach(p => content.push({ type: "image_url", image_url: { url: p } }));
+
+        try {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": `Bearer ${API_KEY}` },
+                body: JSON.stringify({ model: "llama-3.2-11b-vision-preview", messages: [{ role: "user", content: content }] })
+            });
+            const data = await res.json();
+            document.getElementById('results').innerHTML = data.choices[0].message.content.replace(/\n/g, '<br>');
+            document.getElementById('results').style.display = 'block';
+            document.getElementById('analyzeBtn').innerText = "⚡ נתח שוב";
+        } catch (e) { alert("שגיאה: המפתח לא תקין או נגמר"); }
+    }
+</script>
+</body>
+</html>
